@@ -1,0 +1,323 @@
+#include <stdlib.h>
+#include <stdbool.h>
+
+/* Forward declaration of node structure */
+struct node;
+typedef struct node node_t;
+
+/* Node structure for doubly linked list */
+struct node {
+    void* value;      // Pointer to the stored value
+    node_t* next;     // Pointer to the next node
+    node_t* prev;     // Pointer to the previous node
+};
+
+/* Doubly linked list structure */
+struct list {
+    node_t* head;     // Pointer to the first node
+    node_t* tail;     // Pointer to the last node
+    size_t size;      // Number of elements in the list
+};
+
+/* Iterator structure for traversing the list */
+struct list_iter {
+    list_t* list;     // Pointer to the list being iterated
+    node_t* curr;     // Current node in iteration
+};
+
+/* ================= List Functions ================= */
+
+/**
+ * Creates a new empty list.
+ * Returns a pointer to the list or NULL on memory allocation failure.
+ */
+list_t *list_new(){
+    list_t* new_list = (list_t*)malloc(sizeof(list_t));
+    if (new_list == NULL) return NULL;
+
+    new_list->head = NULL;
+    new_list->tail = NULL;
+    new_list->size = 0;
+
+    return new_list;
+}
+
+/**
+ * Returns the number of elements in the list.
+ */
+size_t list_length(const list_t *list){
+    return list->size;
+}
+
+/**
+ * Checks if the list is empty.
+ */
+bool list_is_empty(const list_t *list){
+    return list->size == 0;
+}
+
+/**
+ * Inserts a value at the head of the list.
+ * Returns true on success, false on memory allocation failure.
+ */
+bool list_insert_head(list_t *list, void *value) {
+    node_t *new_node = (node_t *)malloc(sizeof(node_t));
+    if (!new_node) return false;
+
+    new_node->value = value;
+    new_node->prev = NULL;
+    new_node->next = list->head;
+
+    if (list->head != NULL) list->head->prev = new_node;
+    else list->tail = new_node;
+
+    list->head = new_node;
+    list->size++;
+
+    return true;
+}
+
+/**
+ * Inserts a value at the tail of the list.
+ */
+bool list_insert_tail(list_t *list, void *value) {
+    node_t *new_node = (node_t *)malloc(sizeof(node_t));
+    if (!new_node) return false;
+
+    new_node->value = value;
+    new_node->next = NULL;
+    new_node->prev = list->tail;
+
+    if (list->tail != NULL) list->tail->next = new_node;
+    else list->head = new_node;
+
+    list->tail = new_node;
+    list->size++;
+
+    return true;
+}
+
+/**
+ * Returns the value at the head of the list without removing it.
+ */
+void *list_peek_head(const list_t *list) {
+    if (!list || !list->head) return NULL;
+    return list->head->value;
+}
+
+/**
+ * Returns the value at the tail of the list without removing it.
+ */
+void *list_peek_tail(const list_t *list) {
+    if (!list || !list->tail) return NULL;
+    return list->tail->value;
+}
+
+/**
+ * Removes and returns the value at the head of the list.
+ */
+void *list_pop_head(list_t *list){
+    if (!list->head) return NULL;
+
+    node_t *old_head = list->head;
+    void *value = old_head->value;
+
+    list->head = old_head->next;
+    if (list->head) list->head->prev = NULL;
+    else list->tail = NULL;
+
+    free(old_head);
+    list->size--;
+    return value;
+}
+
+/**
+ * Removes and returns the value at the tail of the list.
+ */
+void *list_pop_tail(list_t *list){
+    if (!list || !list->tail) return NULL;
+
+    node_t *old_tail = list->tail;
+    void *value = old_tail->value;
+
+    list->tail = old_tail->prev;
+    if (list->tail) list->tail->next = NULL;
+    else list->head = NULL;
+
+    free(old_tail);
+    list->size--;
+    return value;
+}
+
+/**
+ * Destroys the list and optionally frees the stored values using destroy_value function.
+ */
+void list_destroy(list_t *list, void destroy_value(void *)){
+    node_t *current = list->head;
+    while (current) {
+        node_t *next_node = current->next;
+        if (destroy_value) destroy_value(current->value);
+        free(current);
+        current = next_node;
+    }
+    free(list);
+}
+
+/* ================= Iterator Functions ================= */
+
+/**
+ * Creates an iterator starting at the head of the list.
+ */
+list_iter_t *list_iter_create_head(list_t *list){
+    list_iter_t *iter = (list_iter_t *)malloc(sizeof(list_iter_t));
+    if (!iter) return NULL;
+
+    iter->list = list;
+    iter->curr = list->head;
+    return iter;
+}
+
+/**
+ * Creates an iterator starting at the tail of the list.
+ */
+list_iter_t *list_iter_create_tail(list_t *list){
+    list_iter_t *iter = (list_iter_t *)malloc(sizeof(list_iter_t));
+    if (!iter) return NULL;
+
+    iter->list = list;
+    iter->curr = list->tail;
+    return iter;
+}
+
+/**
+ * Moves the iterator forward by one node.
+ * Returns false if already at the last node.
+ */
+bool list_iter_forward(list_iter_t *iter){
+    if (!iter->curr || !iter->curr->next) return false;
+    iter->curr = iter->curr->next;
+    return true;
+}
+
+/**
+ * Moves the iterator backward by one node.
+ * Returns false if already at the first node.
+ */
+bool list_iter_backward(list_iter_t *iter){
+    if (!iter->curr || !iter->curr->prev) return false;
+    iter->curr = iter->curr->prev;
+    return true;
+}
+
+/**
+ * Returns the value at the current iterator position.
+ */
+void *list_iter_peek_current(const list_iter_t *iter){
+    if (!iter || !iter->curr) return NULL;
+    return iter->curr->value;
+}
+
+/**
+ * Checks if the iterator is at the last node.
+ */
+bool list_iter_at_last(const list_iter_t *iter){
+    return !iter->curr || !iter->curr->next;
+}
+
+/**
+ * Checks if the iterator is at the first node.
+ */
+bool list_iter_at_first(const list_iter_t *iter){
+    return !iter->curr || !iter->curr->prev;
+}
+
+/**
+ * Destroys the iterator.
+ */
+void list_iter_destroy(list_iter_t *iter){
+    free(iter);
+}
+
+/**
+ * Inserts a new value after the current iterator position.
+ */
+bool list_iter_insert_after(list_iter_t *iter, void *value){
+    node_t *new_node = (node_t *)malloc(sizeof(node_t));
+    if (!new_node) return false;
+
+    new_node->value = value;
+
+    if (iter->curr) {
+        new_node->prev = iter->curr;
+        new_node->next = iter->curr->next;
+
+        if (iter->curr->next) iter->curr->next->prev = new_node;
+        else iter->list->tail = new_node;
+
+        iter->curr->next = new_node;
+    } else {
+        // Empty list
+        iter->curr = new_node;
+        iter->list->head = new_node;
+        iter->list->tail = new_node;
+        new_node->prev = NULL;
+        new_node->next = NULL;
+    }
+
+    iter->list->size++;
+    return true;
+}
+
+/**
+ * Inserts a new value before the current iterator position.
+ */
+bool list_iter_insert_before(list_iter_t *iter, void *value){
+    node_t *new_node = (node_t *)malloc(sizeof(node_t));
+    if (!new_node) return false;
+
+    new_node->value = value;
+
+    if (iter->curr) {
+        new_node->next = iter->curr;
+        new_node->prev = iter->curr->prev;
+
+        if (iter->curr->prev) iter->curr->prev->next = new_node;
+        else iter->list->head = new_node;
+
+        iter->curr->prev = new_node;
+    } else {
+        // Empty list
+        iter->curr = new_node;
+        iter->list->head = new_node;
+        iter->list->tail = new_node;
+        new_node->prev = NULL;
+        new_node->next = NULL;
+    }
+
+    iter->list->size++;
+    return true;
+}
+
+/**
+ * Deletes the current node pointed by the iterator and returns its value.
+ * Moves iterator to the next node if possible, otherwise to the previous node.
+ */
+void *list_iter_delete(list_iter_t *iter){
+    if (!iter->curr) return NULL;
+
+    node_t *old_node = iter->curr;
+    void *value = old_node->value;
+
+    if (old_node->next) {
+        iter->curr = old_node->next;
+        iter->curr->prev = old_node->prev;
+        if (old_node->prev) old_node->prev->next = iter->curr;
+    } else {
+        iter->curr = old_node->prev;
+        if (iter->curr) iter->curr->next = NULL;
+    }
+
+    free(old_node);
+    iter->list->size--;
+    return value;
+}
